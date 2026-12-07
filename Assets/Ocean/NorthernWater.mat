@@ -1,0 +1,58 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &-7685890697891720848
+MonoBehaviour:
+  m_ObjectHideFlags: 11
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0353a89b1f911e48b9e16bdc9f2e058, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  version: 9
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: NorthernWater
+  m_Shader: {fileID: -6465566751694194690, guid: 62ab5e6418a23024abf075556b7e6cfd, type: 3}
+  m_Parent: {fileID: 2100000, guid: 3e0e253f36031124bae787404d81b2ca, type: 2}
+  m_ModifiedSerializedProperties: 4
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses:
+  - MOTIONVECTORS
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _ShoreMap:
+        m_Texture: {fileID: 2800000, guid: cf7d4cd50b003874b81d016189c0a774, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _RippleStrength: 0.16
+    - _ShoreRunup: 0.43
+    - _SwellHeight: 0.38
+    - _XFrequency: 2.5132742
+    - _XHeight: 0.102
+    - _XSpeed: 1.98
+    - _ZFrequency: 2.5132742
+    - _ZHeight: 0.128
+    - _ZSpeed: 0.93
+    m_Colors:
+    - _HorizonColor: {r: 0.17, g: 0.39, b: 0.46, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

@@ -74,7 +74,7 @@ InputManager:
     descriptiveName: 
     descriptiveNegativeName: 
     negativeButton: 
-    positiveButton: left shift
+    positiveButton: left cmd
     altNegativeButton: 
     altPositiveButton: mouse 2
     gravity: 1000
@@ -92,7 +92,23 @@ InputManager:
     negativeButton: 
     positiveButton: space
     altNegativeButton: 
-    altPositiveButton: 
+    altPositiveButton: joystick button 4
+    gravity: 1000
+    dead: 0.001
+    sensitivity: 1000
+    snap: 0
+    invert: 0
+    type: 0
+    axis: 0
+    joyNum: 0
+  - serializedVersion: 3
+    m_Name: Crouch
+    descriptiveName: 
+    descriptiveNegativeName: 
+    negativeButton: 
+    positiveButton: c
+    altNegativeButton: 
+    altPositiveButton: joystick button 5
     gravity: 1000
     dead: 0.001
     sensitivity: 1000
@@ -230,22 +246,6 @@ InputManager:
     axis: 0
     joyNum: 0
   - serializedVersion: 3
-    m_Name: Jump
-    descriptiveName: 
-    descriptiveNegativeName: 
-    negativeButton: 
-    positiveButton: joystick button 3
-    altNegativeButton: 
-    altPositiveButton: 
-    gravity: 1000
-    dead: 0.001
-    sensitivity: 1000
-    snap: 0
-    invert: 0
-    type: 0
-    axis: 0
-    joyNum: 0
-  - serializedVersion: 3
     m_Name: Submit
     descriptiveName: 
     descriptiveNegativeName: 
@@ -292,6 +292,38 @@ InputManager:
     invert: 0
     type: 0
     axis: 0
+    joyNum: 0
+  - serializedVersion: 3
+    m_Name: Mouse X
+    descriptiveName: 
+    descriptiveNegativeName: 
+    negativeButton: 
+    positiveButton: 
+    altNegativeButton: 
+    altPositiveButton: 
+    gravity: 0
+    dead: 0.1
+    sensitivity: 1
+    snap: 0
+    invert: 0
+    type: 2
+    axis: 3
+    joyNum: 0
+  - serializedVersion: 3
+    m_Name: Mouse Y
+    descriptiveName: 
+    descriptiveNegativeName: 
+    negativeButton: 
+    positiveButton: 
+    altNegativeButton: 
+    altPositiveButton: 
+    gravity: 0
+    dead: 0.1
+    sensitivity: 1
+    snap: 0
+    invert: 1
+    type: 2
+    axis: 4
     joyNum: 0
   - serializedVersion: 3
     m_Name: Enable Debug Button 1
@@ -484,4 +516,260 @@ InputManager:
     invert: 0
     type: 2
     axis: 5
+    joyNum: 0
+  - serializedVersion: 3
+    m_Name: Camera Mouse X
+    descriptiveName: ''
+    descriptiveNegativeName: ''
+    negativeButton: ''
+    positiveButton: ''
+    altNegativeButton: ''
+    altPositiveButton: ''
+    gravity: 0
+    dead: 0
+    sensitivity: 0.1
+    snap: 0
+    invert: 0
+    type: 1
+    axis: 0
+    joyNum: 0
+  - serializedVersion: 3
+    m_Name: Camera Mouse Y
+    descriptiveName: ''
+    descriptiveNegativeName: ''
+    negativeButton: ''
+    positiveButton: ''
+    altNegativeButton: ''
+    altPositiveButton: ''
+    gravity: 0
+    dead: 0
+    sensitivity: 0.1
+    snap: 0
+    invert: 0
+    type: 1
+    axis: 1
+    joyNum: 0
+  - serializedVersion: 3
+    m_Name: Camera Stick X
+    descriptiveName: ''
+    descriptiveNegativeName: ''
+    negativeButton: ''
+    positiveButton: ''
+    altNegativeButton: ''
+    altPositiveButton: ''
+    gravity: 0
+    dead: 0.19
+    sensitivity: 1
+    snap: 0
+    invert: 0
+    type: 2
+    axis: 3
+    joyNum: 0
+  - serializedVersion: 3
+    m_Name: Camera Stick Y
+    descriptiveName: ''
+    descriptiveNegativeName: ''
+    negativeButton: ''
+    positiveButton: ''
+    altNegativeButton: ''
+    altPositiveButton: ''
+    gravity: 0
+    dead: 0.19
+    sensitivity: 1
+    snap: 0
+    invert: 1
+    type: 2
+    axis: 4
+    joyNum: 0
+  - serializedVersion: 3
+    m_Name: Player Guard Mouse
+    descriptiveName: ''
+    descriptiveNegativeName: ''
+    negativeButton: ''
+    positiveButton: mouse 1
+    altNegativeButton: ''
+    altPositiveButton: ''
+    gravity: 1000
+    dead: 0.001
+    sensitivity: 1000
+    snap: 0
+    invert: 0
+    type: 0
+    axis: 0
+    joyNum: 0
+  - serializedVersion: 3
+    m_Name: Player Attack Mouse
+    descriptiveName: ''
+    descriptiveNegativeName: ''
+    negativeButton: ''
+    positiveButton: mouse 0
+    altNegativeButton: ''
+    altPositiveButton: ''
+    gravity: 1000
+    dead: 0.001
+    sensitivity: 1000
+    snap: 0
+    invert: 0
+    type: 0
+    axis: 0
+    joyNum: 0
+  - serializedVersion: 3
+    m_Name: Player Guard
+    descriptiveName: ''
+    descriptiveNegativeName: ''
+    negativeButton: ''
+    positiveButton: left alt
+    altNegativeButton: ''
+    altPositiveButton: joystick button 1
+    gravity: 1000
+    dead: 0.001
+    sensitivity: 1000
+    snap: 0
+    invert: 0
+    type: 0
+    axis: 0
+    joyNum: 0
+  - serializedVersion: 3
+    m_Name: Player Attack
+    descriptiveName: ''
+    descriptiveNegativeName: ''
+    negativeButton: ''
+    positiveButton: left ctrl
+    altNegativeButton: ''
+    altPositiveButton: joystick button 0
+    gravity: 1000
+    dead: 0.001
+    sensitivity: 1000
+    snap: 0
+    invert: 0
+    type: 0
+    axis: 0
+    joyNum: 0
+  - serializedVersion: 3
+    m_Name: Player Cursor Release
+    descriptiveName: ''
+    descriptiveNegativeName: ''
+    negativeButton: ''
+    positiveButton: escape
+    altNegativeButton: ''
+    altPositiveButton: ''
+    gravity: 1000
+    dead: 0.001
+    sensitivity: 1000
+    snap: 0
+    invert: 0
+    type: 0
+    axis: 0
+    joyNum: 0
+  - serializedVersion: 3
+    m_Name: Day Night Overlay
+    descriptiveName: ''
+    descriptiveNegativeName: ''
+    negativeButton: ''
+    positiveButton: f5
+    altNegativeButton: ''
+    altPositiveButton: ''
+    gravity: 1000
+    dead: 0.001
+    sensitivity: 1000
+    snap: 0
+    invert: 0
+    type: 0
+    axis: 0
+    joyNum: 0
+  - serializedVersion: 3
+    m_Name: Day Night Dawn
+    descriptiveName: ''
+    descriptiveNegativeName: ''
+    negativeButton: ''
+    positiveButton: f6
+    altNegativeButton: ''
+    altPositiveButton: ''
+    gravity: 1000
+    dead: 0.001
+    sensitivity: 1000
+    snap: 0
+    invert: 0
+    type: 0
+    axis: 0
+    joyNum: 0
+  - serializedVersion: 3
+    m_Name: Day Night Noon
+    descriptiveName: ''
+    descriptiveNegativeName: ''
+    negativeButton: ''
+    positiveButton: f7
+    altNegativeButton: ''
+    altPositiveButton: ''
+    gravity: 1000
+    dead: 0.001
+    sensitivity: 1000
+    snap: 0
+    invert: 0
+    type: 0
+    axis: 0
+    joyNum: 0
+  - serializedVersion: 3
+    m_Name: Day Night Dusk
+    descriptiveName: ''
+    descriptiveNegativeName: ''
+    negativeButton: ''
+    positiveButton: f8
+    altNegativeButton: ''
+    altPositiveButton: ''
+    gravity: 1000
+    dead: 0.001
+    sensitivity: 1000
+    snap: 0
+    invert: 0
+    type: 0
+    axis: 0
+    joyNum: 0
+  - serializedVersion: 3
+    m_Name: Day Night Midnight
+    descriptiveName: ''
+    descriptiveNegativeName: ''
+    negativeButton: ''
+    positiveButton: f9
+    altNegativeButton: ''
+    altPositiveButton: ''
+    gravity: 1000
+    dead: 0.001
+    sensitivity: 1000
+    snap: 0
+    invert: 0
+    type: 0
+    axis: 0
+    joyNum: 0
+  - serializedVersion: 3
+    m_Name: Day Night Pause
+    descriptiveName: ''
+    descriptiveNegativeName: ''
+    negativeButton: ''
+    positiveButton: f10
+    altNegativeButton: ''
+    altPositiveButton: ''
+    gravity: 1000
+    dead: 0.001
+    sensitivity: 1000
+    snap: 0
+    invert: 0
+    type: 0
+    axis: 0
+    joyNum: 0
+  - serializedVersion: 3
+    m_Name: Sprint
+    descriptiveName: ''
+    descriptiveNegativeName: ''
+    negativeButton: ''
+    positiveButton: left shift
+    altNegativeButton: ''
+    altPositiveButton: right shift
+    gravity: 1000
+    dead: 0.001
+    sensitivity: 1000
+    snap: 0
+    invert: 0
+    type: 0
+    axis: 0
     joyNum: 0

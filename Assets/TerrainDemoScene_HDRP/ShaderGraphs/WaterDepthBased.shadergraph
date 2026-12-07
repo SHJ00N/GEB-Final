@@ -2150,8 +2150,42 @@
     "m_ActiveTargets": [
         {
             "m_Id": "dbeaf0ad11dd4d3d9884d1bca8a429ac"
+        },
+        {
+            "m_Id": "0b4eed49f32b46638ed1c189d569e17b"
         }
     ]
+}
+
+{
+    "m_SGVersion": 1,
+    "m_Type": "UnityEditor.Rendering.Universal.ShaderGraph.UniversalTarget",
+    "m_ObjectId": "0b4eed49f32b46638ed1c189d569e17b",
+    "m_Datas": [],
+    "m_ActiveSubTarget": {
+        "m_Id": "ae4982e8cbf7493db3d422b281bf9396"
+    },
+    "m_AllowMaterialOverride": false,
+    "m_SurfaceType": 1,
+    "m_ZTestMode": 4,
+    "m_ZWriteControl": 0,
+    "m_AlphaMode": 0,
+    "m_RenderFace": 0,
+    "m_AlphaClip": false,
+    "m_CastShadows": false,
+    "m_ReceiveShadows": true,
+    "m_CustomEditorGUI": "",
+    "m_SupportVFX": false
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.Rendering.Universal.ShaderGraph.UniversalLitSubTarget",
+    "m_ObjectId": "ae4982e8cbf7493db3d422b281bf9396",
+    "m_WorkflowMode": 1,
+    "m_NormalDropOffSpace": 0,
+    "m_ClearCoat": false,
+    "m_BlendModePreserveSpecular": false
 }
 
 {
