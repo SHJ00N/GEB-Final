@@ -18,23 +18,22 @@ internal sealed class PlayerAttacks
     private static readonly int ThirdSlash = Animator.StringToHash("Base Layer.Standing.Slash 3");
     private static readonly int CrouchSlash = Animator.StringToHash("Base Layer.Crouching.Crouch Slash");
     private static readonly int Run = Animator.StringToHash("Base Layer.Standing.Run Attack");
-    private static readonly int Force = Animator.StringToHash("Base Layer.Standing.Force Attack");
+    internal static readonly int Force = Animator.StringToHash("Base Layer.Standing.Force Attack");
     private static readonly int SlashComplete = Animator.StringToHash("IsSlashComplete");
-
-    private const int ComboLength = 3;
 
     private bool pressedWhileRunning;
     private float heldSeconds;
-    private int bufferedSlashes;
-    private bool forceQueued;
-    private bool runFollowUpQueued;
     private bool slashReadyToExit;
     private int motionState;
     private PlayerAttackMotion motion;
     private Vector3 previousMotion;
+    private bool hitResolved;
 
     internal bool BlocksActions { get; private set; }
+    internal bool CanFollowUp { get; private set; }
     internal bool IsHolding { get; private set; }
+    internal bool CheckingContact { get; private set; }
+    internal bool HitsThisFrame { get; private set; }
     internal Vector3 MotionDelta { get; private set; }
 
     internal Attack Update(Animator animator, bool grounded, bool pressed, bool held, bool running,
@@ -45,9 +44,15 @@ internal sealed class PlayerAttacks
         bool runRecovery = runAttack && animator.IsInTransition(0)
             && animator.GetNextAnimatorStateInfo(0).tagHash != AttackTag;
         BlocksActions = pose.tagHash == AttackTag && !runRecovery;
-        int comboStage = GetComboStage(pose.fullPathHash);
-        slashReadyToExit = comboStage > 0 && comboStage < ComboLength && pose.normalizedTime >= 1f;
+        CanFollowUp = pose.tagHash == AttackTag && pose.normalizedTime >= FollowUpStart(pose.fullPathHash);
+        slashReadyToExit = (pose.fullPathHash == FirstSlash || pose.fullPathHash == SecondSlash)
+            && pose.normalizedTime >= 1f;
         UpdateMotion(animator, grounded ? pose.fullPathHash : 0, pose.normalizedTime);
+        float hitTime = HitTime(motionState);
+        CheckingContact = !hitResolved && motionState != 0 &&
+            (hitTime - pose.normalizedTime) * pose.length <= MeleeTrigger.ContactSeconds;
+        HitsThisFrame = CheckingContact && pose.normalizedTime >= hitTime;
+        hitResolved |= HitsThisFrame;
 
         if (animator == null || !grounded)
         {
@@ -55,81 +60,39 @@ internal sealed class PlayerAttacks
             return Attack.None;
         }
 
-        if (comboStage == 0)
-            bufferedSlashes = 0;
+        // During an attack only a fresh press in recovery can branch. Never carry a hold into it.
+        if (BlocksActions || CanFollowUp)
+        {
+            CancelInput();
+            if (!CanFollowUp || !pressed)
+                return Attack.None;
 
-        if (pressed && !IsHolding && !forceQueued)
+            if (pose.fullPathHash == FirstSlash) return Attack.SecondSlash;
+            if (pose.fullPathHash == SecondSlash) return Attack.ThirdSlash;
+            return Attack.FirstSlash;
+        }
+
+        if (pressed && !IsHolding)
         {
             IsHolding = true;
             pressedWhileRunning = running && !BlocksActions;
             heldSeconds = 0f;
         }
 
-        Attack tapAttack = Attack.None;
-        if (IsHolding)
+        if (!IsHolding)
+            return Attack.None;
+
+        if (held)
         {
-            if (held)
-            {
-                heldSeconds += deltaTime;
-                if (heldSeconds >= forceHoldTime)
-                {
-                    IsHolding = false;
-                    forceQueued = true;
-                    bufferedSlashes = 0;
-                    runFollowUpQueued = false;
-                }
-            }
-            else
-            {
-                IsHolding = false;
-                if (!BlocksActions)
-                    tapAttack = pressedWhileRunning ? Attack.Run : Attack.FirstSlash;
-                else if (comboStage > 0)
-                {
-                    int availableFollowUps = comboStage == ComboLength ? 1 : ComboLength - comboStage;
-                    bufferedSlashes = Mathf.Min(bufferedSlashes + 1, availableFollowUps);
-                }
-                else if (runAttack)
-                    runFollowUpQueued = true;
-            }
+            heldSeconds += deltaTime;
+            if (heldSeconds < forceHoldTime)
+                return Attack.None;
         }
 
-        if (!BlocksActions)
-        {
-            if (forceQueued)
-            {
-                forceQueued = false;
-                return Attack.Force;
-            }
-
-            if (runFollowUpQueued)
-            {
-                runFollowUpQueued = false;
-                return Attack.FirstSlash;
-            }
-
-            return tapAttack;
-        }
-
-        float recoveryStart = comboStage switch
-        {
-            1 => 0.90f,
-            2 => 0.88f,
-            3 => 0.93f,
-            _ => 1f
-        };
-        if (bufferedSlashes > 0 && pose.normalizedTime >= recoveryStart)
-        {
-            bufferedSlashes--;
-            return comboStage switch
-            {
-                1 => Attack.SecondSlash,
-                2 => Attack.ThirdSlash,
-                _ => Attack.FirstSlash
-            };
-        }
-
-        return Attack.None;
+        IsHolding = false;
+        if (held)
+            return Attack.Force;
+        return pressedWhileRunning ? Attack.Run : Attack.FirstSlash;
     }
 
     internal void ApplyAnimator(Animator animator, Attack attack, bool crouching, bool grounded)
@@ -150,15 +113,17 @@ internal sealed class PlayerAttacks
             _ => 0
         };
         if (state != 0)
+        {
+            // A repeated crouch slash re-enters the same state with a new hit and motion origin.
+            if (state == motionState)
+                UpdateMotion(animator, 0, 0f);
             animator.CrossFadeInFixedTime(state, chainsSlash ? 0.10f : 0.06f, 0, 0f);
+        }
     }
 
     internal void CancelInput()
     {
         IsHolding = false;
-        forceQueued = false;
-        bufferedSlashes = 0;
-        runFollowUpQueued = false;
     }
 
     private void UpdateMotion(Animator animator, int state, float normalizedTime)
@@ -166,6 +131,7 @@ internal sealed class PlayerAttacks
         if (state != motionState)
         {
             motionState = state;
+            hitResolved = false;
             previousMotion = Vector3.zero;
             motion = null;
             if (state != 0)
@@ -186,6 +152,24 @@ internal sealed class PlayerAttacks
         previousMotion = position;
     }
 
+    // The animated leap does not lift the controller. Use the same landing marker as the dust.
+    internal const float ForceLandingTime = 0.52f;
+
+    internal static bool ResistsStagger(AnimatorStateInfo pose) =>
+        pose.fullPathHash == Force && pose.normalizedTime >= 0.37f && pose.normalizedTime < ForceLandingTime;
+
+    // Normalized contact times sampled from the six attack clips.
+    internal static float HitTime(int state)
+    {
+        if (state == FirstSlash) return 0.42f;
+        if (state == SecondSlash) return 0.53f;
+        if (state == ThirdSlash) return 0.60f;
+        if (state == Run) return 0.46f;
+        if (state == Force) return 0.51f;
+        if (state == CrouchSlash) return 0.44f;
+        return float.PositiveInfinity;
+    }
+
     private static AnimatorStateInfo GetAttackPose(Animator animator)
     {
         if (animator.IsInTransition(0))
@@ -199,12 +183,15 @@ internal sealed class PlayerAttacks
         return current.tagHash == AttackTag ? current : default;
     }
 
-    private static int GetComboStage(int state)
+    // Open roughly 0.25-0.35 seconds before each clip's transition to locomotion.
+    private static float FollowUpStart(int state)
     {
-        if (state == FirstSlash)
-            return 1;
-        if (state == SecondSlash)
-            return 2;
-        return state == ThirdSlash ? 3 : 0;
+        if (state == FirstSlash) return 0.72f;
+        if (state == SecondSlash) return 0.74f;
+        if (state == ThirdSlash) return 0.81f;
+        if (state == Run) return 0.60f;
+        if (state == Force) return 0.81f;
+        if (state == CrouchSlash) return 0.72f;
+        return float.PositiveInfinity;
     }
 }

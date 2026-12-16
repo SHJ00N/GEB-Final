@@ -98,7 +98,7 @@ public sealed class DayNightCycle : MonoBehaviour
         flamesOn = null;
         Hour = Mathf.Repeat(startingHour, 24f);
         IsPaused = startPaused;
-        showTestOverlay = enableTestControls;
+        showTestOverlay = false;
         ApplyLighting();
     }
 
