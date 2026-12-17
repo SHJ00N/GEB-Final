@@ -44,6 +44,12 @@ public sealed class PlayerStamina : MonoBehaviour
     internal bool TryJump() => Spend(jumpCost);
     internal bool TryRoll() => Spend(rollCost);
 
+    internal void RestoreFull()
+    {
+        currentStamina = maxStamina;
+        delay = 0f;
+    }
+
     internal bool TryBlock()
     {
         bool blocked = currentStamina >= blockCost;

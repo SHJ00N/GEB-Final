@@ -10,6 +10,7 @@ public sealed class PlayerLockOnCamera : CinemachineExtension
     private const float MinimumFieldOfView = 48f;
 
     [SerializeField] private PlayerLockOn lockOn;
+    [SerializeField] private PlayerRest rest;
 
     private sealed class FramingState : VcamExtraStateBase
     {
@@ -26,6 +27,21 @@ public sealed class PlayerLockOnCamera : CinemachineExtension
     {
         if (stage != CinemachineCore.Stage.Finalize || lockOn == null)
             return;
+
+        if (rest != null && rest.CameraWeight > 0f && rest.CameraView != null)
+        {
+            Transform view = rest.CameraView;
+            float weight = rest.CameraWeight;
+            // Blend in camera space so an opposite view orbits around the player.
+            Vector3 pivot = rest.transform.position + Vector3.up;
+            Vector3 followOffset = Quaternion.Inverse(state.GetCorrectedOrientation()) * (state.GetFinalPosition() - pivot);
+            Vector3 seatOffset = Quaternion.Inverse(view.rotation) * (view.position - pivot);
+            Quaternion rotation = Quaternion.Slerp(state.GetCorrectedOrientation(), view.rotation, weight);
+            state.PositionCorrection += pivot + rotation * Vector3.Lerp(followOffset, seatOffset, weight)
+                - state.GetFinalPosition();
+            state.OrientationCorrection = Quaternion.Inverse(state.RawOrientation) * rotation;
+            return;
+        }
 
         FramingState framing = GetExtraState<FramingState>(vcam);
         EnemyLockOnTarget target = lockOn.CurrentTarget;

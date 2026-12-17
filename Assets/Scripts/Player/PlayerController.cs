@@ -59,6 +59,7 @@ public class PlayerController : MonoBehaviour
     private CharacterController characterController;
     private Health health;
     private PlayerStamina stamina;
+    private PlayerRest rest;
     private PlayerLockOn lockOn;
     private PlayerCombat combat;
     private PlayerLandingDust landingDust;
@@ -96,6 +97,7 @@ public class PlayerController : MonoBehaviour
         characterController = GetComponent<CharacterController>();
         health = GetComponent<Health>();
         stamina = GetComponent<PlayerStamina>();
+        rest = GetComponent<PlayerRest>();
         lockOn = GetComponent<PlayerLockOn>();
         combat = GetComponent<PlayerCombat>();
         landingDust = GetComponentInChildren<PlayerLandingDust>();
@@ -143,6 +145,7 @@ public class PlayerController : MonoBehaviour
 
     private void Die()
     {
+        rest?.Cancel();
         if (CanAnimate && animator.HasState(0, Death))
         {
             animator.SetBool(Grounded, true);
@@ -169,6 +172,7 @@ public class PlayerController : MonoBehaviour
 
     private void OnDisable()
     {
+        rest?.Cancel();
         health.Died -= Die;
         if (landingDust != null)
             landingDust.IsRunning = false;
@@ -194,20 +198,25 @@ public class PlayerController : MonoBehaviour
             return;
         }
         float deltaTime = Time.deltaTime;
+        float rawHorizontal = Input.GetAxisRaw("Horizontal");
+        float rawVertical = Input.GetAxisRaw("Vertical");
+        bool moveRequested = Mathf.Abs(rawHorizontal) > 0.01f || Mathf.Abs(rawVertical) > 0.01f;
+        if (rest != null && rest.isActiveAndEnabled && UpdateRest(Input.GetKeyDown(KeyCode.G), moveRequested))
+        {
+            ApplyCameraTargetPose(deltaTime);
+            return;
+        }
         if (lockOn != null && lockOn.isActiveAndEnabled)
             lockOn.UpdateTarget(Input.GetButtonDown("Player Lock On"), Input.GetButtonDown("Player Switch Target"));
 
         bool mouseAttackHeld = AxisHeld("Player Attack Mouse");
         bool mouseAttackPressed = Pressed(mouseAttackHeld, ref wasMouseAttackHeld);
         bool acceptsMouseActions = ReadCameraInput(deltaTime, mouseAttackPressed);
-        float rawHorizontal = Input.GetAxisRaw("Horizontal");
-        float rawVertical = Input.GetAxisRaw("Vertical");
         bool lockedOn = lockOn != null && lockOn.CurrentTarget != null;
         bool rollPressed = Input.GetButtonDown("Player Roll");
         var moveInput = lockedOn || rollPressed
             ? new Vector2(rawHorizontal, rawVertical)
             : new Vector2(Input.GetAxis("Horizontal"), Input.GetAxis("Vertical"));
-        bool moveRequested = Mathf.Abs(rawHorizontal) > 0.01f || Mathf.Abs(rawVertical) > 0.01f;
         bool toggleCrouch = Pressed(AxisHeld("Crouch"), ref wasCrouchHeld);
         bool jumpPressed = Pressed(AxisHeld("Jump"), ref wasJumpHeld);
         bool keyboardAttackHeld = AxisHeld("Player Attack");
@@ -225,6 +234,36 @@ public class PlayerController : MonoBehaviour
         if (lockedOn)
             lockOn.RetargetIfLost();
         ApplyCameraTargetPose(deltaTime);
+    }
+
+    private bool UpdateRest(bool interactPressed, bool moving)
+    {
+        if (rest.Active)
+        {
+            rest.Tick(moving);
+            return true;
+        }
+
+        bool canInteract = CanAnimate && characterController.isGrounded && pendingHit == 0
+            && !attacks.IsHolding && PlayerRest.CanRest(ActivePose());
+        if (!rest.TryBegin(canInteract, interactPressed))
+            return false;
+
+        lockOn?.ClearTarget();
+        combat?.ResetTriggers();
+        attacks.CancelInput();
+        if (landingDust != null)
+            landingDust.IsRunning = false;
+        isGuarding = rollInvulnerable = false;
+        verticalSpeed = -2f;
+        animator.SetFloat(MoveSpeed, 0f);
+        animator.SetBool(Grounded, true);
+        if (hasLockOnStrafeParameters)
+        {
+            animator.SetFloat(LockOnStrafeWeight, 0f);
+            animator.SetFloat(LockOnBack, 0f);
+        }
+        return true;
     }
 
     private static bool AxisHeld(string axisName) => Input.GetAxisRaw(axisName) > 0.5f;
@@ -331,6 +370,8 @@ public class PlayerController : MonoBehaviour
 
         if (!incoming.Touched(characterController))
             return;
+
+        rest?.Cancel();
 
         // Decide at contact so a resisted hit cannot play after the attack ends.
         if (!CanAnimate || !PlayerAttacks.ResistsStagger(ActivePose()))
