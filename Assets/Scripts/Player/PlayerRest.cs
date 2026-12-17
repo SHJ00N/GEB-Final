@@ -4,13 +4,14 @@ using UnityEngine.UI;
 [DisallowMultipleComponent]
 public sealed class PlayerRest : MonoBehaviour
 {
-    private enum Phase { Inactive, Darkening, Revealing, Seated, Rising }
+    private enum Phase { Inactive, Title, Darkening, Revealing, Seated, Rising }
 
     private static readonly int Locomotion = Animator.StringToHash("Base Layer.Standing.Standing Locomotion");
     private static readonly int Sit = Animator.StringToHash("Base Layer.Camp Idle");
     private static readonly int Rise = Animator.StringToHash("Base Layer.Camp Rise");
 
     [SerializeField] private Animator animator;
+    [SerializeField] private TitleMenu title;
     [SerializeField] private Image fade;
     [SerializeField] private GameObject prompt;
     [SerializeField] private Renderer[] equipment;
@@ -20,9 +21,43 @@ public sealed class PlayerRest : MonoBehaviour
     private Phase phase;
     private float opacity;
     private bool waitingForRelease;
+    private Vector3 initialSpawn;
     internal bool Active => phase != Phase.Inactive;
-    internal Transform CameraView => area != null ? area.CameraView : null;
+    internal bool AtTitle => phase == Phase.Title;
+    internal bool AtCamp => Active && phase != Phase.Darkening;
+    internal Transform CameraView { get; private set; }
     internal float CameraWeight { get; private set; }
+
+    private void Awake() => initialSpawn = transform.position;
+
+    internal bool EnterCheckpoint(bool showTitle, System.Action onStart)
+    {
+        if (showTitle && title == null)
+            return false;
+
+        area = RestArea.StartingArea(initialSpawn);
+        if (area == null)
+            return false;
+
+        area.Ignite(instant: true);
+        if (!showTitle)
+        {
+            MoveToFire();
+            animator.Play(Locomotion, 0, 0f);
+            area = null;
+            onStart();
+            return true;
+        }
+
+        phase = Phase.Title;
+        SitAtFire();
+        title.Show(() =>
+        {
+            RiseFromFire();
+            onStart();
+        });
+        return true;
+    }
 
     // Lighting the fire doesn't take control of the player.
     internal bool TryBegin(bool canInteract, bool interactPressed)
@@ -46,7 +81,7 @@ public sealed class PlayerRest : MonoBehaviour
 
     internal static bool CanRest(AnimatorStateInfo pose) => pose.fullPathHash == Locomotion;
 
-    private void SetPrompt(bool visible)
+    internal void SetPrompt(bool visible)
     {
         if (prompt != null && prompt.activeSelf != visible)
             prompt.SetActive(visible);
@@ -67,6 +102,8 @@ public sealed class PlayerRest : MonoBehaviour
                 if (opacity >= 1f)
                 {
                     SitAtFire();
+                    EnemyPool.ResetEncounters();
+                    area.SaveCheckpoint();
                     phase = Phase.Revealing;
                 }
                 break;
@@ -84,10 +121,7 @@ public sealed class PlayerRest : MonoBehaviour
                 if (!moving)
                     waitingForRelease = false;
                 else if (!waitingForRelease)
-                {
-                    animator.CrossFadeInFixedTime(Rise, 0.08f, 0, 0f);
-                    phase = Phase.Rising;
-                }
+                    RiseFromFire();
                 break;
             case Phase.Rising:
                 var state = animator.IsInTransition(0)
@@ -108,7 +142,7 @@ public sealed class PlayerRest : MonoBehaviour
         fade.color = new Color(0f, 0f, 0f, Mathf.SmoothStep(0f, 1f, opacity));
     }
 
-    private void SitAtFire()
+    private void MoveToFire()
     {
         // The capsule stays at the feet, clear of the stump throughout the rise.
         var body = GetComponent<CharacterController>();
@@ -116,13 +150,25 @@ public sealed class PlayerRest : MonoBehaviour
         transform.SetPositionAndRotation(area.StandingPoint.position, area.StandingPoint.rotation);
         body.enabled = true;
         body.Move(Vector3.down * 0.15f);
+    }
+
+    private void SitAtFire()
+    {
+        MoveToFire();
         foreach (var item in equipment)
             item.forceRenderingOff = true;
         animator.Play(Sit, 0, 0f);
+        CameraView = AtTitle ? area.TitleView : area.CameraView;
         CameraWeight = 1f;
         var health = GetComponent<Health>();
         health.Heal(health.Maximum);
         GetComponent<PlayerStamina>().RestoreFull();
+    }
+
+    private void RiseFromFire()
+    {
+        animator.CrossFadeInFixedTime(Rise, 0.08f, 0, 0f);
+        phase = Phase.Rising;
     }
 
     private void OnDisable() => Cancel();
@@ -133,6 +179,8 @@ public sealed class PlayerRest : MonoBehaviour
         if (!Active)
             return;
 
+        if (AtTitle && title != null)
+            title.Hide();
         if (phase != Phase.Darkening)
         {
             foreach (var item in equipment)
@@ -141,8 +189,13 @@ public sealed class PlayerRest : MonoBehaviour
                 animator.CrossFadeInFixedTime(Locomotion, 0.18f, 0, 0f);
         }
         opacity = CameraWeight = 0f;
-        fade.color = Color.clear;
-        fade.enabled = false;
+        CameraView = null;
+        // The HUD may already be gone when the scene unloads during a rest.
+        if (fade != null)
+        {
+            fade.color = Color.clear;
+            fade.enabled = false;
+        }
         phase = Phase.Inactive;
         area = null;
     }

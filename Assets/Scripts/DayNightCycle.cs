@@ -47,6 +47,9 @@ public sealed class DayNightCycle : MonoBehaviour
     private bool[] originalPlayOnAwake;
     private bool[] originallyPlaying;
     private bool? flamesOn;
+    private float torchAmount;
+    private float nextTorchCheck;
+    private Camera view;
     private bool showTestOverlay;
 
     public float Hour { get; private set; }
@@ -95,6 +98,7 @@ public sealed class DayNightCycle : MonoBehaviour
         sun.useColorTemperature = true;
 
         CaptureTorchState();
+        view = Camera.main;
         flamesOn = null;
         Hour = Mathf.Repeat(startingHour, 24f);
         IsPaused = startPaused;
@@ -105,7 +109,11 @@ public sealed class DayNightCycle : MonoBehaviour
     private void Update()
     {
         if (enableTestControls) ReadTestKeys();
-        if (IsPaused) return;
+        if (IsPaused)
+        {
+            SetTorchLighting(torchAmount);
+            return;
+        }
 
         Hour = Mathf.Repeat(Hour + Time.deltaTime * 24f / (60f * Mathf.Max(minutesPerDay, 0.1f)), 24f);
         ApplyLighting();
@@ -174,21 +182,32 @@ public sealed class DayNightCycle : MonoBehaviour
 
     private void SetTorchLighting(float amount)
     {
+        torchAmount = amount;
         bool lit = amount > 0.025f;
+        if (flamesOn == lit && (!lit || Time.time < nextTorchCheck))
+            return;
+
+        nextTorchCheck = Time.time + 0.2f;
+        bool firstCheck = !flamesOn.HasValue;
+        flamesOn = lit;
+        Vector3 eye = view ? view.transform.position : default;
         for (int i = 0; i < torchLights.Length; i++)
         {
             Light light = torchLights[i];
             if (!light) continue;
-            if (light.enabled != lit) light.enabled = lit;
-            light.intensity = originalTorchIntensity[i] * amount;
+            float distance = view ? Vector3.Distance(light.transform.position, eye) : 0f;
+            bool visible = lit && distance < 95f;
+            if (light.enabled != visible) light.enabled = visible;
+            if (visible)
+                light.intensity = originalTorchIntensity[i] * amount * Mathf.InverseLerp(95f, 70f, distance);
         }
 
-        if (flamesOn == lit) return;
-        flamesOn = lit;
         foreach (ParticleSystem effect in torchEffects)
         {
             if (!effect || !effect.gameObject.activeInHierarchy) continue;
-            if (lit) effect.Play(false);
+            bool visible = lit && (!view || (effect.transform.position - eye).sqrMagnitude < 100f * 100f);
+            if (!firstCheck && visible == effect.isPlaying) continue;
+            if (visible) effect.Play(false);
             else effect.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
         }
     }

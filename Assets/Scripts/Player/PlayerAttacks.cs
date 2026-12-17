@@ -49,8 +49,11 @@ internal sealed class PlayerAttacks
             && pose.normalizedTime >= 1f;
         UpdateMotion(animator, grounded ? pose.fullPathHash : 0, pose.normalizedTime);
         float hitTime = HitTime(motionState);
+        bool wasChecking = CheckingContact;
         CheckingContact = !hitResolved && motionState != 0 &&
             (hitTime - pose.normalizedTime) * pose.length <= MeleeTrigger.ContactSeconds;
+        if (CheckingContact && !wasChecking)
+            CombatAudio.Play(motionState == Force ? Sound.Heavy : Sound.Slash);
         HitsThisFrame = CheckingContact && pose.normalizedTime >= hitTime;
         hitResolved |= HitsThisFrame;
 

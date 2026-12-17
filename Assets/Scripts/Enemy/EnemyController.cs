@@ -69,6 +69,7 @@ public sealed class EnemyController : MonoBehaviour
     private float forgetAt;
     private float waitUntil;
     private float nextAttack;
+    private float stepDistance;
     private int waypoint;
     private int animationState;
     private bool attacking;
@@ -102,6 +103,8 @@ public sealed class EnemyController : MonoBehaviour
     private void OnEnable()
     {
         vitality.Died += Die;
+        if (root != null)
+            return;
         // Unity does not preserve behaviour tree delegates across a script reload.
         root = Selector(
             Sequence(Condition(() => CurrentActivity == Activity.Hit), RecoverFromHit),
@@ -129,6 +132,15 @@ public sealed class EnemyController : MonoBehaviour
         if (!attacking && CurrentActivity != Activity.Hit)
         {
             float speed = agent.velocity.magnitude;
+            if (stomp == null && !agent.isStopped && speed > 0.08f)
+            {
+                stepDistance += speed * Time.deltaTime;
+                if (stepDistance >= 0.75f)
+                {
+                    stepDistance %= 0.75f;
+                    CombatAudio.Play(Sound.SkeletonStep, transform.position);
+                }
+            }
             animator.SetFloat(WalkRate, Mathf.Clamp(speed / walkClipSpeed, patrolCircuit ? 0f : 0.5f, 1.85f));
             Play(speed > 0.08f && !agent.isStopped ? WalkState : IdleState);
         }
@@ -149,6 +161,7 @@ public sealed class EnemyController : MonoBehaviour
         InCombat = false;
         attacking = false;
         animationState = 0;
+        stepDistance = 0f;
     }
 
     private void OnDestroy() => EnemyPool.Forget(this);
@@ -166,6 +179,7 @@ public sealed class EnemyController : MonoBehaviour
         if (vitality.IsDead)
             return;
 
+        CombatAudio.Play(stomp == null ? Sound.SkeletonHit : Sound.DinoHit, transform.position);
         // A heavy stomp can only be interrupted by death.
         if (stomp != null)
             return;
@@ -186,8 +200,10 @@ public sealed class EnemyController : MonoBehaviour
             return;
 
         CurrentActivity = Activity.Dead;
+        CombatAudio.Play(stomp == null ? Sound.SkeletonDeath : Sound.DinoDeath, transform.position);
         GetComponent<EnemyLockOnTarget>().enabled = false;
         Body.enabled = false;
+        EnemyPool.TrackCorpse(this);
         StartCoroutine(ReturnAfterDeath());
         enabled = false;
         agent.enabled = false;
@@ -200,16 +216,39 @@ public sealed class EnemyController : MonoBehaviour
         EnemyPool.Return(this);
     }
 
-    // Called while inactive, before OnEnable rebuilds the behaviour tree.
-    internal void ResetForReuse()
+    internal void Disengage()
     {
-        transform.SetPositionAndRotation(home, homeFacing);
-        vitality.ResetForReuse();
+        if (!enabled || !(InCombat || CurrentActivity is Activity.Chase or Activity.Attack
+                or Activity.Hit or Activity.Return))
+            return;
+
+        // Close active hitboxes and detach the agent before moving back to its post.
+        // A distant group member can receive an alert before its first Awake.
+        bool active = gameObject.activeSelf;
+        if (active)
+            gameObject.SetActive(false);
+        ResetPost();
+        if (active)
+            gameObject.SetActive(true);
+    }
+
+    private void ResetPost()
+    {
+        if (agent != null)
+            transform.SetPositionAndRotation(home, homeFacing);
+        InCombat = attacking = false;
         CurrentActivity = Activity.Idle;
         lastKnownPosition = default;
         forgetAt = waitUntil = nextAttack = 0f;
         waypoint = 0;
         hitPending = hitResolved = false;
+    }
+
+    // Called while inactive, before OnEnable rebuilds the behaviour tree.
+    internal void ResetForReuse()
+    {
+        ResetPost();
+        vitality.ResetForReuse();
         Body.enabled = true;
         GetComponent<EnemyLockOnTarget>().enabled = true;
         agent.enabled = true;
@@ -266,7 +305,7 @@ public sealed class EnemyController : MonoBehaviour
 
     private bool TrackPlayer()
     {
-        if (player == null || !player.isActiveAndEnabled)
+        if (player == null || !player.isActiveAndEnabled || player.AtCamp)
         {
             InCombat = false;
             return false;
@@ -334,7 +373,11 @@ public sealed class EnemyController : MonoBehaviour
 
             // Keep frame 15 as the single impact marker, including contacts between physics ticks.
             if (!hitResolved && (AttackContactTime - pose.normalizedTime) * pose.length <= MeleeTrigger.ContactSeconds)
+            {
+                if (!sword.Blade.enabled)
+                    CombatAudio.Play(Sound.SkeletonSwing, transform.position);
                 sword.Sample(transform.position + Vector3.up * 1.2f);
+            }
 
             if (!hitResolved && pose.normalizedTime >= AttackContactTime)
                 ResolveContact(sword);
@@ -356,6 +399,7 @@ public sealed class EnemyController : MonoBehaviour
         if (!isActiveAndEnabled || !attacking || hitResolved || stomp == null || Health <= 0)
             return false;
 
+        CombatAudio.Play(Sound.DinoStomp, transform.position);
         stomp.Sample(transform.position);
         ResolveContact(stomp);
         return true;

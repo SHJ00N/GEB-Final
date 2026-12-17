@@ -61,6 +61,7 @@ public sealed class TriceratopsFootsteps : MonoBehaviour
         if (!GroundPoint(feet[index], out Vector3 point))
             return;
 
+        CombatAudio.Play(Sound.DinoStep, point);
         var puff = new ParticleSystem.EmitParams
         {
             position = point,

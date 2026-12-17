@@ -263,7 +263,7 @@ public sealed class PlayerLockOn : MonoBehaviour
 
     private void OnGUI()
     {
-        if (Event.current.type != EventType.Repaint || viewCamera == null)
+        if (Event.current.type != EventType.Repaint || viewCamera == null || Time.timeScale == 0f)
             return;
 #if UNITY_EDITOR
         if (showRangeDebug)

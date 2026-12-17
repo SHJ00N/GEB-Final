@@ -60,6 +60,7 @@ public class PlayerController : MonoBehaviour
     private Health health;
     private PlayerStamina stamina;
     private PlayerRest rest;
+    private SessionMenu sessionMenu;
     private PlayerLockOn lockOn;
     private PlayerCombat combat;
     private PlayerLandingDust landingDust;
@@ -71,6 +72,7 @@ public class PlayerController : MonoBehaviour
     private float standingHeight;
     private Vector3 standingCenter;
     private float verticalSpeed;
+    private float stepDistance;
     private bool isCrouching;
     private float movingCrouchTimeRemaining;
     private Vector3 rollDirection;
@@ -87,10 +89,12 @@ public class PlayerController : MonoBehaviour
     private bool attackUsesMouse;
     private bool wasCursorReleaseHeld;
     private Collider[] standingOverlaps = new Collider[8];
-    private readonly PlayerAttacks attacks = new PlayerAttacks();
+    private PlayerAttacks attacks = new PlayerAttacks();
 
     // An unblocked hit still counts when the current attack resists stagger.
     public event System.Action<Vector3> HitReceived;
+    internal bool AtTitle => rest != null && rest.AtTitle;
+    internal bool AtCamp => rest != null && rest.AtCamp;
 
     private void Awake()
     {
@@ -98,6 +102,7 @@ public class PlayerController : MonoBehaviour
         health = GetComponent<Health>();
         stamina = GetComponent<PlayerStamina>();
         rest = GetComponent<PlayerRest>();
+        sessionMenu = GetComponent<SessionMenu>();
         lockOn = GetComponent<PlayerLockOn>();
         combat = GetComponent<PlayerCombat>();
         landingDust = GetComponentInChildren<PlayerLandingDust>();
@@ -137,14 +142,50 @@ public class PlayerController : MonoBehaviour
 
     private void Start()
     {
+        if (rest != null && rest.isActiveAndEnabled && rest.EnterCheckpoint(true, BeginGame))
+        {
+            SetCursorLock(false);
+            animator.SetBool(Grounded, true);
+            ApplyCameraTargetPose(0f);
+            return;
+        }
+        BeginGame();
+    }
+
+    private void BeginGame()
+    {
         if (cameraTarget != null && Application.isFocused)
             SetCursorLock(true);
+    }
+
+    internal void ReturnToCheckpoint(bool showTitle)
+    {
+        StopAllCoroutines();
+        rest.Cancel();
+        ClearActions();
+        attacks = new PlayerAttacks();
+        isCrouching = false;
+        characterController.height = standingHeight;
+        characterController.center = standingCenter;
+        verticalSpeed = -2f;
+        health.ResetForReuse();
+        stamina.RestoreFull();
+        animator.Rebind();
+        animator.SetBool(Grounded, true);
+        enabled = true;
+        EnemyPool.ResetEncounters();
+        if (!rest.EnterCheckpoint(showTitle, BeginGame))
+            BeginGame();
+        cameraYaw = transform.eulerAngles.y;
+        cameraPitch = Mathf.Clamp(12f, cameraBottomClamp, cameraTopClamp);
+        ApplyCameraTargetPose(0f);
     }
 
     private void OnEnable() => health.Died += Die;
 
     private void Die()
     {
+        CombatAudio.Play(Sound.Death);
         rest?.Cancel();
         if (CanAnimate && animator.HasState(0, Death))
         {
@@ -155,6 +196,7 @@ public class PlayerController : MonoBehaviour
         if (!characterController.isGrounded)
             StartCoroutine(FallAfterDeath());
         enabled = false;
+        sessionMenu?.ShowDeath();
     }
 
     // Input stops on death, but a lethal hit during a jump must still reach the floor.
@@ -164,6 +206,8 @@ public class PlayerController : MonoBehaviour
         while (characterController.enabled && !characterController.isGrounded)
         {
             yield return null;
+            if (Time.deltaTime <= 0f)
+                continue;
             verticalSpeed -= gravity * Time.deltaTime;
             characterController.Move(Vector3.up * (verticalSpeed * Time.deltaTime));
             ApplyCameraTargetPose(Time.deltaTime);
@@ -174,24 +218,36 @@ public class PlayerController : MonoBehaviour
     {
         rest?.Cancel();
         health.Died -= Die;
+        ClearActions();
+        if (ownsCursorLock)
+            SetCursorLock(false);
+    }
+
+    private void ClearActions()
+    {
         if (landingDust != null)
             landingDust.IsRunning = false;
         if (combat != null)
             combat.ResetTriggers();
         attacks.CancelInput();
         isGuarding = false;
+        stepDistance = 0f;
         pendingHit = 0;
         rollInvulnerable = false;
         strafeGraceRemaining = 0f;
         movingCrouchTimeRemaining = 0f;
         if (lockOn != null)
             lockOn.ClearTarget();
-        if (ownsCursorLock)
-            SetCursorLock(false);
     }
 
     private void Update()
     {
+        if (sessionMenu != null && sessionMenu.BlocksInput)
+        {
+            rest?.SetPrompt(false);
+            return;
+        }
+
         if (health.IsDead)
         {
             Die();
@@ -255,6 +311,7 @@ public class PlayerController : MonoBehaviour
         if (landingDust != null)
             landingDust.IsRunning = false;
         isGuarding = rollInvulnerable = false;
+        stepDistance = 0f;
         verticalSpeed = -2f;
         animator.SetFloat(MoveSpeed, 0f);
         animator.SetBool(Grounded, true);
@@ -280,7 +337,8 @@ public class PlayerController : MonoBehaviour
         if (cameraTarget == null)
             return true;
 
-        bool releasePressed = Pressed(AxisHeld("Player Cursor Release"), ref wasCursorReleaseHeld);
+        bool releasePressed = sessionMenu == null &&
+            Pressed(AxisHeld("Player Cursor Release"), ref wasCursorReleaseHeld);
         if (releasePressed)
             SetCursorLock(false);
 
@@ -335,7 +393,7 @@ public class PlayerController : MonoBehaviour
             Quaternion.Euler(cameraPitch, cameraYaw, 0f));
     }
 
-    private void SetCursorLock(bool locked)
+    internal void SetCursorLock(bool locked)
     {
         Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
         Cursor.visible = !locked;
@@ -350,7 +408,7 @@ public class PlayerController : MonoBehaviour
 
     internal void ReceiveHit(Vector3 source, MeleeTrigger incoming, int damage)
     {
-        if (rollInvulnerable || health.IsDead)
+        if ((rest != null && rest.Active) || rollInvulnerable || health.IsDead)
             return;
 
         // A close swing can reach the shield from the side or behind the player.
@@ -360,6 +418,7 @@ public class PlayerController : MonoBehaviour
         if (isGuarding && frontal && combat != null && combat.TryBlock(incoming, out BoxCollider shield)
             && stamina.TryBlock())
         {
+            CombatAudio.Play(Sound.Block);
             if (impact != null)
                 impact.Play(MeleeImpact.Surface.Shield, shield, source, incoming);
             // A simultaneous unblocked hit takes priority over a shield impact.
@@ -379,6 +438,8 @@ public class PlayerController : MonoBehaviour
         if (impact != null)
             impact.Play(MeleeImpact.Surface.Flesh, characterController, source, incoming);
         health.TakeDamage(damage);
+        if (!health.IsDead)
+            CombatAudio.Play(Sound.Wound);
         HitReceived?.Invoke(source);
     }
 
@@ -430,6 +491,7 @@ public class PlayerController : MonoBehaviour
                 nextAttack = PlayerAttacks.Attack.None;
                 attacks.CancelInput();
                 previousRollTravel = 0f;
+                CombatAudio.Play(Sound.Roll);
                 animator.CrossFadeInFixedTime(Roll, 0.05f, 0, 0f);
                 rolling = true;
             }
@@ -517,6 +579,27 @@ public class PlayerController : MonoBehaviour
             verticalSpeed = 0f;
 
         float planarSpeed = direction.sqrMagnitude > 0f ? travelled.magnitude / deltaTime : 0f;
+        if (jumping && !characterController.isGrounded)
+            CombatAudio.Play(Sound.Jump);
+        else if (!grounded && characterController.isGrounded && verticalSpeed < -3.3f)
+            CombatAudio.Play(Sound.Land);
+
+        // Use actual ground travel so pushing into a wall or lunging cannot generate steps.
+        if (grounded && characterController.isGrounded && planarSpeed > 0.1f && movementAllowed)
+        {
+            float stride = isCrouching ? 0.42f : running ? 1.22f : 0.72f;
+            // Start a little before the first plant, then keep the full stride.
+            if (stepDistance == 0f)
+                stepDistance = stride * 0.5f;
+            stepDistance += travelled.magnitude;
+            if (stepDistance >= stride)
+            {
+                stepDistance %= stride;
+                CombatAudio.Play(Sound.Boot, gain: isCrouching ? 0.38f : running ? 1f : 0.74f);
+            }
+        }
+        else
+            stepDistance = 0f;
         if (landingDust != null)
             landingDust.IsRunning = animates && running && movementAllowed && !isCrouching && planarSpeed > walkSpeed;
 
@@ -533,6 +616,8 @@ public class PlayerController : MonoBehaviour
         // Keep the Any State -> Airborne transition from overriding a midair impact.
         animator.SetBool(Grounded, onGround || reacting);
         animator.SetBool(Crouching, isCrouching);
+        if (!isGuarding && onGround && guarding)
+            CombatAudio.Play(Sound.Guard);
         isGuarding = onGround && guarding;
         animator.SetBool(Guarding, isGuarding);
         if (combat != null && combat.isActiveAndEnabled)
